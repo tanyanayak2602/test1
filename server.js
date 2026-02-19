@@ -2,46 +2,79 @@ const http = require("http");
 const fs = require("fs");
 const url = require("url");
 
-const PORT = 3000;
-
-// function to log request
-function logRequest(req) {
-    const parsedUrl = url.parse(req.url, true);
-    const route = parsedUrl.pathname;
-    const method = req.method;
-    const dateTime = new Date().toISOString();
-
-    const log = `Route: ${route} | Method: ${method} | DateTime: ${dateTime}\n`;
-
-    fs.appendFile("log.txt", log, (err) => {
-        if (err) {
-            console.log("Error writing log:", err);
-        }
-    });
-}
+const PORT = 5000;
+const FILE_NAME = "notes.txt";
 
 const server = http.createServer((req, res) => {
 
-    logRequest(req);
-
     const parsedUrl = url.parse(req.url, true);
-    const route = parsedUrl.pathname;
+    const pathname = parsedUrl.pathname;
 
-    if (route === "/" && req.method === "GET") {
-        res.writeHead(200, {"Content-Type": "text/plain"});
-        res.end("Welcome to Home Page");
+    // Route 1: Add note
+    if (pathname === "/add") {
+
+        const note = parsedUrl.query.note;
+
+        if (!note) {
+            res.writeHead(400, { "Content-Type": "text/plain" });
+            res.end("400 Bad Request");
+            return;
+        }
+
+        fs.appendFile(FILE_NAME, note + "\n", (err) => {
+            if (err) {
+                res.writeHead(500, { "Content-Type": "text/plain" });
+                res.end("Error saving note");
+                return;
+            }
+
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end("Note Added Successfully");
+        });
     }
-    else if (route === "/about" && req.method === "GET") {
-        res.writeHead(200, {"Content-Type": "text/plain"});
-        res.end("Welcome to About Page");
+
+    // Route 2: Get all notes
+    else if (pathname === "/notes") {
+
+        fs.readFile(FILE_NAME, "utf8", (err, data) => {
+
+            if (err) {
+                res.writeHead(500, { "Content-Type": "text/plain" });
+                res.end("Error reading notes");
+                return;
+            }
+
+            if (!data.trim()) {
+                res.writeHead(200, { "Content-Type": "text/plain" });
+                res.end("No Notes Found");
+                return;
+            }
+
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end(data);
+        });
     }
-    else if (route === "/contact" && req.method === "GET") {
-        res.writeHead(200, {"Content-Type": "text/plain"});
-        res.end("Welcome to Contact Page");
+
+    // Route 3: Clear notes
+    else if (pathname === "/clear") {
+
+        fs.writeFile(FILE_NAME, "", (err) => {
+
+            if (err) {
+                res.writeHead(500, { "Content-Type": "text/plain" });
+                res.end("Error clearing notes");
+                return;
+            }
+
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end("All Notes Deleted");
+        });
     }
+
+    // Invalid route
     else {
-        res.writeHead(404, {"Content-Type": "text/plain"});
-        res.end("404 Page Not Found");
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("Route Not Found");
     }
 
 });
